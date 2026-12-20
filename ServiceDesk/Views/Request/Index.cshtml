@@ -1,0 +1,67 @@
+@model (RequestSearch Search, PagedList<RequestListRow> Rows)
+@{
+    ViewData["Title"] = "확인요청";
+    var s = Model.Search;
+}
+
+<div class="page-head">
+    <div>
+        <h1>확인요청</h1>
+        <p>@(User.IsManager() ? "고객사의 확인요청을 검토하고 진행상태를 관리합니다." : "확인이 필요한 내용을 등록하고 진행상태를 확인하세요.")</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-new><i class="bi bi-plus-lg"></i> 신규 요청</button>
+</div>
+
+<div id="requestPage" data-tabs data-open="@ViewData["OpenNo"]">
+    <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="list"><i class="bi bi-list-ul"></i> 요청목록 <span class="count" data-total>@Model.Rows.Total</span></button>
+        <button type="button" class="tab" data-tab="detail"><i class="bi bi-file-earmark-text"></i> 요청내용</button>
+    </div>
+
+    <div data-pane="list">
+        <section class="card">
+            <form class="searchbar" data-search>
+                <div class="field">
+                    <label>요청일</label>
+                    <div class="range">
+                        <input type="date" class="form-control" name="fromDt" value="@s.FromDt?.ToString("yyyy-MM-dd")" />
+                        <span>~</span>
+                        <input type="date" class="form-control" name="toDt" value="@s.ToDt?.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="field">
+                    <label>진행상태</label>
+                    <select class="form-select" name="statusCd">
+                        <option value="">전체</option>
+                        @foreach (var kv in RequestStatus.Names)
+                        {
+                            <option value="@kv.Key" selected="@(s.StatusCd == kv.Key)">@kv.Value</option>
+                        }
+                    </select>
+                </div>
+                <div class="field grow">
+                    <label>검색어</label>
+                    <input type="search" class="form-control" name="keyword" value="@s.Keyword" placeholder="제목 또는 요청자" />
+                </div>
+                <div class="actions">
+                    <button type="button" class="btn" data-reset><i class="bi bi-arrow-counterclockwise"></i> 초기화</button>
+                    <button type="submit" class="btn btn-dark"><i class="bi bi-search"></i> 조회</button>
+                </div>
+            </form>
+            <div data-list>
+                <partial name="_List" model="Model" />
+            </div>
+        </section>
+    </div>
+
+    <div data-pane="detail" hidden>
+        <div data-detail>
+            <div class="card"><div class="empty"><i class="bi bi-file-earmark-text"></i><strong>선택된 요청이 없습니다</strong>요청목록에서 항목을 선택하거나 [신규 요청]을 눌러 등록하세요.</div></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/editor.js" asp-append-version="true"></script>
+    <script src="~/js/request.js" asp-append-version="true"></script>
+}

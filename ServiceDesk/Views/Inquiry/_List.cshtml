@@ -1,0 +1,32 @@
+@model (string? Keyword, PagedList<InquiryListRow> Rows)
+@{ var p = Model.Rows; }
+<div class="table-wrap" data-total="@p.Total">
+    <table class="table hover responsive">
+        <thead>
+            <tr>
+                <th class="center" style="width:70px">순번</th>
+                <th>제목</th>
+                <th style="width:180px">회사</th>
+                <th style="width:120px">등록자</th>
+                <th style="width:110px">등록일</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (p.Items.Count == 0)
+            {
+                <tr><td colspan="5"><div class="empty"><i class="bi bi-inbox"></i><strong>등록된 문의가 없습니다</strong>[문의하기] 버튼으로 첫 문의를 등록하세요.</div></td></tr>
+            }
+            @foreach (var r in p.Items)
+            {
+                <tr data-no="@r.InquiryNo" data-can-view="@r.CanView" class="@(r.CanView == 0 ? "secret-row" : "")">
+                    <td class="center muted" data-label="순번">@r.Seq</td>
+                    <td class="title-cell">@if (r.SecretYn == "Y") {<i class="bi bi-lock-fill lock" title="비밀글"></i>}@r.Title@if (r.CommentCnt > 0 && r.CanView == 1) {<span class="cmt">[@r.CommentCnt]</span>}</td>
+                    <td data-label="회사">@r.CompanyNm</td>
+                    <td data-label="등록자">@r.UserNm</td>
+                    <td data-label="등록일">@r.InquiryDt.ToString("yyyy-MM-dd")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div class="pager" data-pager data-page="@p.Page" data-count="@p.PageCount"></div>

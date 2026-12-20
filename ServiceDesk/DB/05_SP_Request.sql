@@ -1,0 +1,327 @@
+/* =============================================================
+   Service Desk - 05. 확인요청 SP
+   조회 권한 : 관리사(M) 사용자 → 전체 / 고객사(C) 사용자 → 자기 회사 요청
+   ============================================================= */
+USE ServiceDesk;
+GO
+
+/* 요청 목록 (페이징) */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_List
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_COMPANY_TYPE  CHAR(1),
+    @FROM_DT             DATE = NULL,
+    @TO_DT               DATE = NULL,
+    @STATUS_CD           VARCHAR(10) = NULL,
+    @KEYWORD             NVARCHAR(100) = NULL,
+    @PAGE                INT = 1,
+    @PAGE_SIZE           INT = 20
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @PAGE < 1 SET @PAGE = 1;
+    IF @PAGE_SIZE NOT BETWEEN 1 AND 200 SET @PAGE_SIZE = 20;
+    SET @KEYWORD = NULLIF(LTRIM(RTRIM(@KEYWORD)), N'');
+    SET @STATUS_CD = NULLIF(@STATUS_CD, '');
+
+    ;WITH T AS (
+        SELECT r.REQUEST_NO, r.REQUEST_DT, r.TITLE, r.USER_NM, c.COMPANY_NM,
+               r.STATUS_CD, s.CD_NM AS STATUS_NM,
+               a.USER_NM AS ASSIGNEE_NM,
+               (SELECT COUNT(*) FROM dbo.TB_COMMENT m
+                 WHERE m.BOARD_TYPE = 'R' AND m.REF_NO = r.REQUEST_NO AND m.DEL_YN = 'N') AS COMMENT_CNT
+          FROM dbo.TB_REQUEST r
+          LEFT JOIN dbo.TB_COMPANY c ON c.COMPANY_ID = r.COMPANY_ID
+          LEFT JOIN dbo.TB_CODE s    ON s.GRP_CD = 'REQ_STATUS' AND s.CD = r.STATUS_CD
+          LEFT JOIN dbo.TB_USER a    ON a.COMPANY_ID = r.ASSIGNEE_COMPANY_ID AND a.USER_ID = r.ASSIGNEE_USER_ID
+         WHERE r.DEL_YN = 'N'
+           AND (@LOGIN_COMPANY_TYPE = 'M' OR r.COMPANY_ID = @LOGIN_COMPANY_ID)
+           AND (@FROM_DT IS NULL OR r.REQUEST_DT >= @FROM_DT)
+           AND (@TO_DT   IS NULL OR r.REQUEST_DT <= @TO_DT)
+           AND (@STATUS_CD IS NULL OR r.STATUS_CD = @STATUS_CD)
+           AND (@KEYWORD IS NULL OR r.TITLE LIKE N'%' + @KEYWORD + N'%' OR r.USER_NM LIKE N'%' + @KEYWORD + N'%')
+    )
+    SELECT COUNT(*) OVER () AS TOTAL_CNT,
+           COUNT(*) OVER () - ROW_NUMBER() OVER (ORDER BY REQUEST_NO DESC) + 1 AS SEQ,
+           *
+      FROM T
+     ORDER BY REQUEST_NO DESC
+     OFFSET (@PAGE - 1) * @PAGE_SIZE ROWS FETCH NEXT @PAGE_SIZE ROWS ONLY;
+END
+GO
+
+/* 요청 상세 */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_Get
+    @REQUEST_NO          INT,
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_COMPANY_TYPE  CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT r.REQUEST_NO, r.REQUEST_DT, r.COMPANY_ID, c.COMPANY_NM, r.USER_ID, r.USER_NM,
+           r.TITLE, r.CONTENT, r.STATUS_CD, s.CD_NM AS STATUS_NM,
+           r.ASSIGNEE_COMPANY_ID, r.ASSIGNEE_USER_ID, a.USER_NM AS ASSIGNEE_NM,
+           r.CREATED_AT, r.UPDATED_AT
+      FROM dbo.TB_REQUEST r
+      LEFT JOIN dbo.TB_COMPANY c ON c.COMPANY_ID = r.COMPANY_ID
+      LEFT JOIN dbo.TB_CODE s    ON s.GRP_CD = 'REQ_STATUS' AND s.CD = r.STATUS_CD
+      LEFT JOIN dbo.TB_USER a    ON a.COMPANY_ID = r.ASSIGNEE_COMPANY_ID AND a.USER_ID = r.ASSIGNEE_USER_ID
+     WHERE r.REQUEST_NO = @REQUEST_NO
+       AND r.DEL_YN = 'N'
+       AND (@LOGIN_COMPANY_TYPE = 'M' OR r.COMPANY_ID = @LOGIN_COMPANY_ID);
+END
+GO
+
+/* 상세 조회 시 처리 : 최근 조회 문서 갱신(최대 20, 중복 없음) + 관리사 사용자 확인 기록 */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_View
+    @REQUEST_NO          INT,
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_USER_ID       VARCHAR(50),
+    @LOGIN_USER_NM       NVARCHAR(50),
+    @LOGIN_COMPANY_TYPE  CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM dbo.TB_REQUEST
+                    WHERE REQUEST_NO = @REQUEST_NO AND DEL_YN = 'N'
+                      AND (@LOGIN_COMPANY_TYPE = 'M' OR COMPANY_ID = @LOGIN_COMPANY_ID))
+        RETURN;
+
+    BEGIN TRAN;
+        /* 최근 문서 : 있으면 최상단으로 이동, 없으면 추가 */
+        UPDATE dbo.TB_RECENT_DOC SET VIEWED_AT = SYSDATETIME()
+         WHERE COMPANY_ID = @LOGIN_COMPANY_ID AND USER_ID = @LOGIN_USER_ID AND REQUEST_NO = @REQUEST_NO;
+        IF @@ROWCOUNT = 0
+            INSERT INTO dbo.TB_RECENT_DOC (COMPANY_ID, USER_ID, REQUEST_NO, VIEWED_AT)
+            VALUES (@LOGIN_COMPANY_ID, @LOGIN_USER_ID, @REQUEST_NO, SYSDATETIME());
+
+        /* 20건 초과분 정리 */
+        ;WITH X AS (
+            SELECT ROW_NUMBER() OVER (ORDER BY VIEWED_AT DESC) AS RN
+              FROM dbo.TB_RECENT_DOC
+             WHERE COMPANY_ID = @LOGIN_COMPANY_ID AND USER_ID = @LOGIN_USER_ID
+        )
+        DELETE FROM X WHERE RN > 20;
+
+        /* 관리사 사용자가 조회하면 확인자로 기록 */
+        IF @LOGIN_COMPANY_TYPE = 'M'
+           AND NOT EXISTS (SELECT 1 FROM dbo.TB_REQUEST_CONFIRM
+                            WHERE REQUEST_NO = @REQUEST_NO AND COMPANY_ID = @LOGIN_COMPANY_ID AND USER_ID = @LOGIN_USER_ID)
+            INSERT INTO dbo.TB_REQUEST_CONFIRM (REQUEST_NO, COMPANY_ID, USER_ID, USER_NM)
+            VALUES (@REQUEST_NO, @LOGIN_COMPANY_ID, @LOGIN_USER_ID, @LOGIN_USER_NM);
+    COMMIT;
+END
+GO
+
+/* 최근 조회 문서 목록 */
+CREATE OR ALTER PROCEDURE dbo.usp_RecentDoc_List
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_USER_ID       VARCHAR(50),
+    @LOGIN_COMPANY_TYPE  CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT TOP (20) r.REQUEST_NO, r.TITLE, r.REQUEST_DT, r.STATUS_CD, s.CD_NM AS STATUS_NM, d.VIEWED_AT
+      FROM dbo.TB_RECENT_DOC d
+      JOIN dbo.TB_REQUEST r   ON r.REQUEST_NO = d.REQUEST_NO AND r.DEL_YN = 'N'
+      LEFT JOIN dbo.TB_CODE s ON s.GRP_CD = 'REQ_STATUS' AND s.CD = r.STATUS_CD
+     WHERE d.COMPANY_ID = @LOGIN_COMPANY_ID AND d.USER_ID = @LOGIN_USER_ID
+       AND (@LOGIN_COMPANY_TYPE = 'M' OR r.COMPANY_ID = @LOGIN_COMPANY_ID)
+     ORDER BY d.VIEWED_AT DESC;
+END
+GO
+
+/* 관리사 확인자 목록 */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_ConfirmList
+    @REQUEST_NO INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT USER_ID, USER_NM, CONFIRMED_AT
+      FROM dbo.TB_REQUEST_CONFIRM
+     WHERE REQUEST_NO = @REQUEST_NO
+     ORDER BY CONFIRMED_AT;
+END
+GO
+
+/* 진행 이력 */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_HistList
+    @REQUEST_NO INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SELECT h.STATUS_CD, s.CD_NM AS STATUS_NM, h.USER_NM, h.CREATED_AT
+      FROM dbo.TB_REQUEST_HIST h
+      LEFT JOIN dbo.TB_CODE s ON s.GRP_CD = 'REQ_STATUS' AND s.CD = h.STATUS_CD
+     WHERE h.REQUEST_NO = @REQUEST_NO
+     ORDER BY h.HIST_NO;
+END
+GO
+
+/* 요청 저장 (@REQUEST_NO = 0 신규 → 접수 상태로 등록 / 수정은 접수 상태 + 등록자만) */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_Save
+    @REQUEST_NO          INT,
+    @REQUEST_DT          DATE,
+    @TITLE               NVARCHAR(200),
+    @CONTENT             NVARCHAR(MAX),
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_USER_ID       VARCHAR(50),
+    @LOGIN_USER_NM       NVARCHAR(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    SET @TITLE = LTRIM(RTRIM(@TITLE));
+    IF ISNULL(@TITLE, N'') = N'' THROW 50001, N'제목을 입력하세요.', 1;
+    IF @REQUEST_DT IS NULL SET @REQUEST_DT = CAST(GETDATE() AS DATE);
+
+    BEGIN TRY
+    BEGIN TRAN;
+    IF @REQUEST_NO = 0
+    BEGIN
+        INSERT INTO dbo.TB_REQUEST (REQUEST_DT, COMPANY_ID, USER_ID, USER_NM, TITLE, CONTENT, STATUS_CD)
+        VALUES (@REQUEST_DT, @LOGIN_COMPANY_ID, @LOGIN_USER_ID, @LOGIN_USER_NM, @TITLE, @CONTENT, '10');
+        SET @REQUEST_NO = SCOPE_IDENTITY();
+
+        INSERT INTO dbo.TB_REQUEST_HIST (REQUEST_NO, STATUS_CD, COMPANY_ID, USER_ID, USER_NM)
+        VALUES (@REQUEST_NO, '10', @LOGIN_COMPANY_ID, @LOGIN_USER_ID, @LOGIN_USER_NM);
+    END
+    ELSE
+    BEGIN
+        DECLARE @STATUS_CD VARCHAR(10), @OWNER_CO INT, @OWNER_ID VARCHAR(50);
+        SELECT @STATUS_CD = STATUS_CD, @OWNER_CO = COMPANY_ID, @OWNER_ID = USER_ID
+          FROM dbo.TB_REQUEST WITH (UPDLOCK)
+         WHERE REQUEST_NO = @REQUEST_NO AND DEL_YN = 'N';
+
+        IF @STATUS_CD IS NULL
+            THROW 50001, N'요청 정보를 찾을 수 없습니다.', 1;
+        IF @OWNER_CO <> @LOGIN_COMPANY_ID OR @OWNER_ID <> @LOGIN_USER_ID
+            THROW 50001, N'등록자만 수정할 수 있습니다.', 1;
+        IF @STATUS_CD <> '10'
+            THROW 50001, N'접수 상태에서만 수정할 수 있습니다.', 1;
+
+        UPDATE dbo.TB_REQUEST
+           SET REQUEST_DT = @REQUEST_DT, TITLE = @TITLE, CONTENT = @CONTENT,
+               UPDATED_AT = SYSDATETIME(), UPDATED_BY = @LOGIN_USER_ID
+         WHERE REQUEST_NO = @REQUEST_NO;
+    END
+    COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK;
+        THROW;
+    END CATCH
+
+    SELECT @REQUEST_NO AS REQUEST_NO;
+END
+GO
+
+/* 진행상태 변경
+   - 관리사 : 검토중(20), 확인요청(30), 검수요청(40)   (검수완료 건 제외)
+   - 고객사 : 검수요청(40) 상태에서 검수완료(60) / 재확인요청(50)  (자기 회사 요청) */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_ChangeStatus
+    @REQUEST_NO          INT,
+    @STATUS_CD           VARCHAR(10),
+    @LOGIN_COMPANY_ID    INT,
+    @LOGIN_USER_ID       VARCHAR(50),
+    @LOGIN_USER_NM       NVARCHAR(50),
+    @LOGIN_COMPANY_TYPE  CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @CUR VARCHAR(10), @OWNER_CO INT, @ASSIGNEE VARCHAR(50);
+
+    BEGIN TRY
+    BEGIN TRAN;
+    SELECT @CUR = STATUS_CD, @OWNER_CO = COMPANY_ID, @ASSIGNEE = ASSIGNEE_USER_ID
+      FROM dbo.TB_REQUEST WITH (UPDLOCK)
+     WHERE REQUEST_NO = @REQUEST_NO AND DEL_YN = 'N';
+
+    IF @CUR IS NULL
+        THROW 50001, N'요청 정보를 찾을 수 없습니다.', 1;
+
+    IF @LOGIN_COMPANY_TYPE = 'M'
+    BEGIN
+        IF @STATUS_CD NOT IN ('20', '30', '40')
+            THROW 50001, N'관리사에서 변경할 수 없는 상태입니다.', 1;
+        IF @CUR = '60'
+            THROW 50001, N'검수완료된 요청은 상태를 변경할 수 없습니다.', 1;
+    END
+    ELSE
+    BEGIN
+        IF @OWNER_CO <> @LOGIN_COMPANY_ID
+            THROW 50001, N'권한이 없습니다.', 1;
+        IF @STATUS_CD NOT IN ('50', '60')
+            THROW 50001, N'고객사에서 변경할 수 없는 상태입니다.', 1;
+        IF @CUR <> '40'
+            THROW 50001, N'검수요청 상태에서만 검수 처리할 수 있습니다.', 1;
+    END
+
+    IF @CUR = @STATUS_CD
+        THROW 50001, N'이미 해당 상태입니다.', 1;
+
+    UPDATE dbo.TB_REQUEST
+       SET STATUS_CD = @STATUS_CD,
+           /* 담당자 미지정 상태에서 관리사가 처리하면 처리자를 담당자로 지정 */
+           ASSIGNEE_COMPANY_ID = CASE WHEN @ASSIGNEE IS NULL AND @LOGIN_COMPANY_TYPE = 'M' THEN @LOGIN_COMPANY_ID ELSE ASSIGNEE_COMPANY_ID END,
+           ASSIGNEE_USER_ID    = CASE WHEN @ASSIGNEE IS NULL AND @LOGIN_COMPANY_TYPE = 'M' THEN @LOGIN_USER_ID    ELSE ASSIGNEE_USER_ID END,
+           UPDATED_AT = SYSDATETIME(), UPDATED_BY = @LOGIN_USER_ID
+     WHERE REQUEST_NO = @REQUEST_NO;
+
+    INSERT INTO dbo.TB_REQUEST_HIST (REQUEST_NO, STATUS_CD, COMPANY_ID, USER_ID, USER_NM)
+    VALUES (@REQUEST_NO, @STATUS_CD, @LOGIN_COMPANY_ID, @LOGIN_USER_ID, @LOGIN_USER_NM);
+    COMMIT;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK;
+        THROW;
+    END CATCH
+END
+GO
+
+/* 담당자 지정 (관리사 전용) */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_SetAssignee
+    @REQUEST_NO           INT,
+    @ASSIGNEE_COMPANY_ID  INT = NULL,
+    @ASSIGNEE_USER_ID     VARCHAR(50) = NULL,
+    @LOGIN_USER_ID        VARCHAR(50),
+    @LOGIN_COMPANY_TYPE   CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF @LOGIN_COMPANY_TYPE <> 'M'
+        THROW 50001, N'관리사 사용자만 담당자를 지정할 수 있습니다.', 1;
+    IF @ASSIGNEE_USER_ID IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM dbo.TB_USER u JOIN dbo.TB_COMPANY c ON c.COMPANY_ID = u.COMPANY_ID
+                        WHERE u.COMPANY_ID = @ASSIGNEE_COMPANY_ID AND u.USER_ID = @ASSIGNEE_USER_ID AND c.COMPANY_TYPE = 'M')
+        THROW 50001, N'담당자는 관리사 사용자만 지정할 수 있습니다.', 1;
+
+    UPDATE dbo.TB_REQUEST
+       SET ASSIGNEE_COMPANY_ID = @ASSIGNEE_COMPANY_ID, ASSIGNEE_USER_ID = @ASSIGNEE_USER_ID,
+           UPDATED_AT = SYSDATETIME(), UPDATED_BY = @LOGIN_USER_ID
+     WHERE REQUEST_NO = @REQUEST_NO AND DEL_YN = 'N';
+END
+GO
+
+/* 요청 삭제 (관리사 전용, 논리 삭제) */
+CREATE OR ALTER PROCEDURE dbo.usp_Request_Delete
+    @REQUEST_NO          INT,
+    @LOGIN_USER_ID       VARCHAR(50),
+    @LOGIN_COMPANY_TYPE  CHAR(1)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    IF @LOGIN_COMPANY_TYPE <> 'M'
+        THROW 50001, N'관리사 사용자만 삭제할 수 있습니다.', 1;
+
+    BEGIN TRAN;
+        UPDATE dbo.TB_REQUEST SET DEL_YN = 'Y', UPDATED_AT = SYSDATETIME(), UPDATED_BY = @LOGIN_USER_ID
+         WHERE REQUEST_NO = @REQUEST_NO;
+        DELETE FROM dbo.TB_RECENT_DOC WHERE REQUEST_NO = @REQUEST_NO;
+    COMMIT;
+END
+GO

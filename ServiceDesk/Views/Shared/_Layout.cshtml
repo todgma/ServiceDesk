@@ -1,0 +1,78 @@
+@{
+    var ctrl = ViewContext.RouteData.Values["controller"]?.ToString();
+    var act = ViewContext.RouteData.Values["action"]?.ToString();
+    bool Is(string c, string? a = null) => string.Equals(ctrl, c, StringComparison.OrdinalIgnoreCase)
+                                          && (a == null || string.Equals(act, a, StringComparison.OrdinalIgnoreCase));
+    var isManager = User.IsManager();
+}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <partial name="_Head" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <header class="topbar">
+        <button type="button" class="nav-toggle" aria-label="메뉴" data-nav-toggle><i class="bi bi-list"></i></button>
+        <a class="topbar-brand" asp-controller="Request" asp-action="Index">
+            <img src="~/images/logo.png" alt="CODEME" />
+            <span class="product">Service Desk</span>
+        </a>
+
+        <nav class="gnb" aria-label="주 메뉴">
+            <div class="gnb-item">
+                <a class="gnb-link @(Is("Request") ? "active" : "")" asp-controller="Request" asp-action="Index"><i class="bi bi-clipboard-check"></i> 확인요청</a>
+            </div>
+            <div class="gnb-item">
+                <a class="gnb-link @(Is("Inquiry") ? "active" : "")" asp-controller="Inquiry" asp-action="Index"><i class="bi bi-chat-square-text"></i> 일반문의</a>
+            </div>
+            @if (User.IsAdmin())
+            {
+                <div class="gnb-item" data-dropdown>
+                    <button type="button" class="gnb-link @(Is("Admin") ? "active" : "")" data-dropdown-toggle>
+                        <i class="bi bi-gear"></i> 관리자 <i class="bi bi-chevron-down"></i>
+                    </button>
+                    <div class="dropdown">
+                        <a asp-controller="Admin" asp-action="Users" class="@(Is("Admin", "Users") ? "active" : "")"><i class="bi bi-people"></i> 사용자관리</a>
+                        <a asp-controller="Admin" asp-action="Schedule" class="@(Is("Admin", "Schedule") ? "active" : "")"><i class="bi bi-calendar3"></i> 일정관리</a>
+                        <a asp-controller="Admin" asp-action="Stats" class="@(Is("Admin", "Stats") ? "active" : "")"><i class="bi bi-pie-chart"></i> 통계</a>
+                    </div>
+                </div>
+            }
+            else if (User.IsUserAdmin())
+            {
+                <div class="gnb-item">
+                    <a class="gnb-link @(Is("Admin", "Users") ? "active" : "")" asp-controller="Admin" asp-action="Users"><i class="bi bi-people"></i> 사용자관리</a>
+                </div>
+            }
+        </nav>
+
+        <div class="user-menu" data-dropdown>
+            <button type="button" class="user-chip" data-dropdown-toggle>
+                <span class="avatar @(isManager ? "m" : "")">@Ui.Initial(User.UserName())</span>
+                <span class="meta"><strong>@User.UserName()</strong><span>@User.CompanyName()</span></span>
+                <i class="bi bi-chevron-down" style="font-size:11px;color:var(--ink-3)"></i>
+            </button>
+            <div class="dropdown right">
+                <div class="dd-head">
+                    <strong>@User.UserName() <span class="tag @(isManager ? "dark" : "brand")" style="margin-left:4px">@(isManager ? "관리사" : "고객사")</span></strong>
+                    <span>@User.CompanyName() · @User.UserId() · @(User.Role() == "A" ? "관리자" : "사용자")</span>
+                </div>
+                <hr />
+                <button type="button" data-change-password><i class="bi bi-key"></i> 비밀번호 변경</button>
+                <form asp-controller="Account" asp-action="Logout" method="post">
+                    <button type="submit"><i class="bi bi-box-arrow-right"></i> 로그아웃</button>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <main class="page">
+        @RenderBody()
+    </main>
+
+    <div class="toast-wrap" id="toasts" aria-live="polite"></div>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

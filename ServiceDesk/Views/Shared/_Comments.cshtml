@@ -1,0 +1,68 @@
+@model CommentsVm
+@{
+    var me = User.UserId();
+    var myCo = User.CompanyId();
+    var isManager = User.IsManager();
+}
+<section class="card" data-comments data-board="@Model.BoardType" data-ref="@Model.RefNo" data-can-write="@(Model.CanWrite ? "true" : "false")">
+    <div class="card-head">
+        <h3><i class="bi bi-chat-dots"></i> 댓글 <span class="tag">@Model.Items.Count</span></h3>
+    </div>
+    @if (Model.Items.Count == 0)
+    {
+        <div class="comment-empty">등록된 댓글이 없습니다.</div>
+    }
+    else
+    {
+        <ul class="comments">
+            @foreach (var c in Model.Items)
+            {
+                var mgr = c.CompanyType == "M";
+                <li class="comment">
+                    <span class="avatar @(mgr ? "m" : "")">@Ui.Initial(c.UserNm)</span>
+                    <div class="body">
+                        <div class="who">
+                            <strong>@c.UserNm</strong>
+                            <span class="tag @(mgr ? "dark" : "")">@(mgr ? "관리사" : c.CompanyNm)</span>
+                            <time datetime="@c.CreatedAt.ToString("s")" title="@c.CreatedAt.ToString("yyyy-MM-dd HH:mm")">@Ui.Ago(c.CreatedAt)</time>
+                            @if (isManager || (c.CompanyId == myCo && c.UserId == me))
+                            {
+                                <button type="button" class="btn btn-xs btn-ghost del" data-del-comment="@c.CommentNo" title="삭제"><i class="bi bi-trash3"></i></button>
+                            }
+                        </div>
+                        @if (!string.IsNullOrEmpty(c.Content))
+                        {
+                            <div class="text">@c.Content</div>
+                        }
+                        @if (c.ImageList.Length > 0)
+                        {
+                            <div class="c-images">
+                                @foreach (var img in c.ImageList)
+                                {
+                                    <a href="@img" target="_blank" rel="noopener" title="원본 보기"><img src="@img" alt="첨부 이미지" loading="lazy" /></a>
+                                }
+                            </div>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    @if (Model.CanWrite)
+    {
+        <form class="comment-form">
+            <div class="c-input">
+                <textarea class="form-control" maxlength="2000" placeholder="댓글을 입력하세요. 이미지는 붙여넣기(Ctrl+V)나 끌어다 놓기로 첨부할 수 있습니다." aria-label="댓글"></textarea>
+                <div class="c-attach" hidden></div>
+            </div>
+            <div class="c-actions">
+                <label class="btn btn-ghost" title="이미지 첨부"><i class="bi bi-image"></i><input type="file" accept="image/*" multiple hidden data-c-file /></label>
+                <button type="submit" class="btn btn-dark"><i class="bi bi-send"></i> 등록</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <div class="comment-deny"><i class="bi bi-lock"></i> 요청 등록자와 같은 회사 사용자 또는 관리사 사용자만 댓글을 등록할 수 있습니다.</div>
+    }
+</section>

@@ -1,0 +1,9 @@
+@{ ViewData["Title"] = "접근 권한 없음"; }
+<div class="card">
+    <div class="empty">
+        <i class="bi bi-shield-lock"></i>
+        <strong>접근 권한이 없습니다</strong>
+        이 메뉴는 관리사 관리자만 사용할 수 있습니다.
+        <div style="margin-top:18px"><a class="btn" asp-controller="Request" asp-action="Index">확인요청으로 이동</a></div>
+    </div>
+</div>

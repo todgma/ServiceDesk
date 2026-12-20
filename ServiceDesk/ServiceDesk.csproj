@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- Visual Studio 2022 (17.8 이상) 지원 LTS 버전 -->
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ServiceDesk</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="HtmlSanitizer" Version="11.0.90" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageReference Include="System.Formats.Asn1" Version="10.0.16" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+  </ItemGroup>
+
+  <!-- DB 스크립트 (테이블 / SP) : 프로젝트에 포함하되 배포 산출물에는 복사하지 않음 -->
+  <ItemGroup>
+    <None Update="DB\**\*" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <Content Remove="wwwroot\uploads\**" />
+  </ItemGroup>
+
+</Project>

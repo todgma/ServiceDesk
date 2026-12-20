@@ -1,0 +1,53 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "로그인";
+}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <partial name="_Head" />
+</head>
+<body>
+    <div class="login-page">
+        <section class="login-visual">
+            <div class="brand"><img src="~/images/logo.png" alt="CODEME" /></div>
+            <div>
+                <h1>고객의 요청을<br />가장 빠르게, <em>정확하게.</em></h1>
+                <p>CODEME Service Desk 에서 확인요청과 문의사항을 등록하고 진행 상황을 실시간으로 확인하세요.</p>
+                <div class="features">
+                    <div class="feature"><i class="bi bi-clipboard-check"></i><strong>확인요청</strong><span>접수부터 검수완료까지</span></div>
+                    <div class="feature"><i class="bi bi-chat-square-text"></i><strong>일반문의</strong><span>비밀글 문의 지원</span></div>
+                    <div class="feature"><i class="bi bi-graph-up-arrow"></i><strong>현황관리</strong><span>일정 · 통계 한눈에</span></div>
+                </div>
+            </div>
+            <div class="copy">© @DateTime.Now.Year CODEME. All rights reserved.</div>
+        </section>
+
+        <section class="login-form-wrap">
+            <form class="login-form" method="post" asp-action="Login" asp-route-returnUrl="@ViewData["ReturnUrl"]">
+                <img class="mobile-logo" src="~/images/logo.png" alt="CODEME" />
+                <h2>로그인</h2>
+                <p class="lead">Service Desk 계정으로 로그인하세요.</p>
+
+                @if (ViewData["Error"] is string err)
+                {
+                    <div class="alert-error"><i class="bi bi-exclamation-circle"></i> @err</div>
+                }
+
+                <div class="field">
+                    <label for="userId">아이디</label>
+                    <input class="form-control" id="userId" name="userId" value="@ViewData["UserId"]" autocomplete="username" autofocus required />
+                </div>
+                <div class="field">
+                    <label for="password">비밀번호</label>
+                    <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="row">
+                    <label class="check"><input type="checkbox" name="remember" value="true" /> 로그인 상태 유지</label>
+                </div>
+                <button type="submit" class="btn btn-primary">로그인</button>
+            </form>
+        </section>
+    </div>
+</body>
+</html>

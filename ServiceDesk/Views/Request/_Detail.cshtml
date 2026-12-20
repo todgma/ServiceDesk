@@ -1,0 +1,178 @@
+@model RequestDetailVm
+@{
+    var it = Model.Item;
+    var isManager = User.IsManager();
+}
+<div class="split-detail" data-request data-no="@it.RequestNo" data-status="@it.StatusCd">
+    <div>
+        <section class="card">
+            <div class="card-head doc-head">
+                <div>
+                    <div class="doc-no">@(Model.IsNew ? "NEW REQUEST" : $"REQ-{it.RequestNo:D6}")</div>
+                    <h2>@(Model.IsNew ? "신규 확인요청" : it.Title)</h2>
+                </div>
+                <div class="btn-group">
+                    @if (Model.CanManageStatus)
+                    {
+                        foreach (var st in new[] { RequestStatus.Reviewing, RequestStatus.ConfirmReq, RequestStatus.InspectReq })
+                        {
+                            <button type="button" class="btn btn-sm" data-set-status="@st" disabled="@(it.StatusCd == st)">
+                                <span class="status" data-st="@st" style="background:none;padding:0">@RequestStatus.Name(st)</span>
+                            </button>
+                        }
+                    }
+                    @if (Model.CanInspect)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" data-inspect><i class="bi bi-patch-check"></i> 검수</button>
+                    }
+                    @if (Model.CanEdit)
+                    {
+                        <button type="button" class="btn btn-sm btn-primary" data-save><i class="bi bi-check-lg"></i> @(Model.IsNew ? "등록" : "저장")</button>
+                    }
+                    @if (Model.CanDelete)
+                    {
+                        <button type="button" class="btn btn-sm btn-danger" data-delete><i class="bi bi-trash3"></i> 삭제</button>
+                    }
+                    <button type="button" class="btn btn-sm" data-back><i class="bi bi-list-ul"></i> 목록</button>
+                </div>
+            </div>
+            <div class="card-body">
+                @if (!Model.CanEdit)
+                {
+                    <div class="readonly-note">
+                        <i class="bi bi-lock"></i>
+                        @(it.StatusCd != RequestStatus.Received
+                            ? "진행상태가 접수에서 변경되어 내용을 수정할 수 없습니다."
+                            : "접수 상태의 요청은 등록자만 수정할 수 있습니다.")
+                    </div>
+                }
+                <div class="form-grid">
+                    <div class="field">
+                        <label for="reqDt">요청일</label>
+                        @if (Model.CanEdit)
+                        {
+                            <input type="date" id="reqDt" class="form-control" name="requestDt" value="@it.RequestDt.ToString("yyyy-MM-dd")" />
+                        }
+                        else
+                        {
+                            <div class="static-val">@it.RequestDt.ToString("yyyy-MM-dd")</div>
+                        }
+                    </div>
+                    <div class="field">
+                        <span class="label">요청자</span>
+                        <div class="static-val">
+                            <span class="avatar" style="width:26px;height:26px;font-size:11px">@Ui.Initial(it.UserNm)</span>
+                            @it.UserNm <span class="tag">@it.CompanyNm</span>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <span class="label">진행상태</span>
+                        <div class="static-val">@Ui.Status(it.StatusCd, it.StatusNm, large: true)</div>
+                    </div>
+                    <div class="field">
+                        <label for="assignee">담당자</label>
+                        @if (isManager && !Model.IsNew)
+                        {
+                            <select id="assignee" class="form-select" data-assignee>
+                                <option value="">미지정</option>
+                                @foreach (var m in Model.Managers)
+                                {
+                                    var v = $"{m.CompanyId}|{m.UserId}";
+                                    <option value="@v" selected="@(it.AssigneeCompanyId == m.CompanyId && it.AssigneeUserId == m.UserId)">@m.UserNm (@m.UserId)</option>
+                                }
+                            </select>
+                        }
+                        else
+                        {
+                            <div class="static-val @(it.AssigneeNm == null ? "muted" : "")" style="@(it.AssigneeNm == null ? "color:var(--ink-3)" : "")">@(it.AssigneeNm ?? "미지정")</div>
+                        }
+                    </div>
+                    <div class="field span-4">
+                        <label for="reqTitle">제목 @if (Model.CanEdit) {<span class="req">*</span>}</label>
+                        @if (Model.CanEdit)
+                        {
+                            <input id="reqTitle" class="form-control" name="title" value="@it.Title" maxlength="200" placeholder="요청 제목을 입력하세요" />
+                        }
+                        else
+                        {
+                            <div class="static-val" style="font-weight:600">@it.Title</div>
+                        }
+                    </div>
+                    <div class="field span-4">
+                        <span class="label">내용</span>
+                        <div class="rte" data-editor data-readonly="@(Model.CanEdit ? "false" : "true")"
+                             data-placeholder="요청 내용을 입력하세요. 이미지 붙여넣기, 표 삽입이 가능합니다."><template class="rte-src">@Html.Raw(it.Content)</template></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        @if (!Model.IsNew)
+        {
+            <section class="card">
+                <div class="card-head">
+                    <h3><i class="bi bi-person-check"></i> 확인 영역</h3>
+                    <span class="sub">관리사 사용자가 요청을 열람하면 확인자로 표시됩니다.</span>
+                </div>
+                <div class="confirm-area">
+                    <div>
+                        <h4><i class="bi bi-eye"></i> 관리사 확인자 <span class="tag">@Model.Confirms.Count</span></h4>
+                        @if (Model.Confirms.Count == 0)
+                        {
+                            <div style="color:var(--ink-3);font-size:13px">아직 관리사에서 확인하지 않았습니다.</div>
+                        }
+                        else
+                        {
+                            <div class="confirmers">
+                                @foreach (var c in Model.Confirms)
+                                {
+                                    <span class="confirmer" title="@c.ConfirmedAt.ToString("yyyy-MM-dd HH:mm")">
+                                        <span class="avatar m">@Ui.Initial(c.UserNm)</span>@c.UserNm <small>@c.ConfirmedAt.ToString("MM-dd HH:mm")</small>
+                                    </span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    <div>
+                        <h4><i class="bi bi-clock-history"></i> 진행 이력</h4>
+                        <ul class="timeline">
+                            @foreach (var h in Model.Histories)
+                            {
+                                <li style="--sc:var(--st-@h.StatusCd)"><strong>@(h.StatusNm ?? RequestStatus.Name(h.StatusCd))</strong> · @h.UserNm <small>@h.CreatedAt.ToString("yyyy-MM-dd HH:mm")</small></li>
+                            }
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <partial name="_Comments" model="Model.Comments" />
+        }
+    </div>
+
+    <aside class="sticky-side">
+        <section class="card">
+            <div class="card-head">
+                <h3><i class="bi bi-clock"></i> 최근 조회 문서</h3>
+                <span class="sub">최대 20건</span>
+            </div>
+            @if (Model.RecentDocs.Count == 0)
+            {
+                <div class="empty" style="padding:32px 16px"><i class="bi bi-journal"></i>최근 조회한 문서가 없습니다.</div>
+            }
+            else
+            {
+                <ul class="recent-list">
+                    @foreach (var d in Model.RecentDocs)
+                    {
+                        <li>
+                            <a href="?no=@d.RequestNo" data-open-no="@d.RequestNo" class="@(d.RequestNo == it.RequestNo ? "current" : "")">
+                                <div class="r-title">@d.Title</div>
+                                <div class="r-meta">@Ui.Status(d.StatusCd, d.StatusNm) <span>@d.RequestDt.ToString("yyyy-MM-dd")</span></div>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </aside>
+</div>

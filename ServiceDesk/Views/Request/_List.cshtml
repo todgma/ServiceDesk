@@ -1,0 +1,37 @@
+@model (RequestSearch Search, PagedList<RequestListRow> Rows)
+@{
+    var p = Model.Rows;
+    var showCompany = User.IsManager();
+}
+<div class="table-wrap" data-page="@p.Page" data-total="@p.Total">
+    <table class="table hover responsive">
+        <thead>
+            <tr>
+                <th class="center" style="width:70px">순번</th>
+                <th style="width:110px">요청일</th>
+                <th>제목</th>
+                <th style="width:150px">요청자</th>
+                <th style="width:120px">진행상태</th>
+                <th style="width:120px">담당자</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (p.Items.Count == 0)
+            {
+                <tr><td colspan="6"><div class="empty"><i class="bi bi-inbox"></i><strong>조회된 요청이 없습니다</strong>검색 조건을 변경하거나 신규 요청을 등록하세요.</div></td></tr>
+            }
+            @foreach (var r in p.Items)
+            {
+                <tr data-no="@r.RequestNo">
+                    <td class="center muted" data-label="순번">@r.Seq</td>
+                    <td data-label="요청일">@r.RequestDt.ToString("yyyy-MM-dd")</td>
+                    <td class="title-cell">@r.Title@if (r.CommentCnt > 0) {<span class="cmt">[@r.CommentCnt]</span>}</td>
+                    <td data-label="요청자">@r.UserNm@if (showCompany && r.CompanyNm != null) {<div class="muted" style="font-size:12px">@r.CompanyNm</div>}</td>
+                    <td data-label="진행상태">@Ui.Status(r.StatusCd, r.StatusNm)</td>
+                    <td data-label="담당자" class="@(r.AssigneeNm == null ? "muted" : "")">@(r.AssigneeNm ?? "미지정")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<div class="pager" data-pager data-page="@p.Page" data-count="@p.PageCount"></div>

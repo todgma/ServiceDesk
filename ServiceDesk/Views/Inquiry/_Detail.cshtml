@@ -1,0 +1,72 @@
+@model InquiryDetailVm
+@{ var it = Model.Item; }
+<div data-inquiry data-no="@it.InquiryNo">
+    <section class="card">
+        <div class="card-head doc-head">
+            <div>
+                <div class="doc-no">@(Model.IsNew ? "NEW INQUIRY" : $"INQ-{it.InquiryNo:D6}")</div>
+                <h2>
+                    @if (it.SecretYn == "Y") {<i class="bi bi-lock-fill" style="color:var(--ink-3);font-size:16px"></i>}
+                    @(Model.IsNew ? "새 문의 작성" : it.Title)
+                </h2>
+            </div>
+            <div class="btn-group">
+                @if (Model.CanEdit)
+                {
+                    <button type="button" class="btn btn-sm btn-primary" data-save><i class="bi bi-check-lg"></i> @(Model.IsNew ? "등록" : "저장")</button>
+                }
+                @if (Model.CanDelete)
+                {
+                    <button type="button" class="btn btn-sm btn-danger" data-delete><i class="bi bi-trash3"></i> 삭제</button>
+                }
+                <button type="button" class="btn btn-sm" data-back><i class="bi bi-list-ul"></i> 목록</button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="form-grid">
+                <div class="field">
+                    <span class="label">문의일</span>
+                    <input class="form-control" value="@it.InquiryDt.ToString("yyyy-MM-dd")" readonly tabindex="-1" />
+                </div>
+                <div class="field">
+                    <span class="label">등록자</span>
+                    <input class="form-control" value="@it.UserNm" readonly tabindex="-1" />
+                </div>
+                <div class="field">
+                    <span class="label">회사</span>
+                    <input class="form-control" value="@it.CompanyNm" readonly tabindex="-1" />
+                </div>
+                <div class="field">
+                    <span class="label">공개 설정</span>
+                    <div class="static-val">
+                        <label class="check">
+                            <input type="checkbox" name="secret" checked="@(it.SecretYn == "Y")" disabled="@(!Model.CanEdit)" />
+                            <i class="bi bi-lock"></i> 비밀글
+                        </label>
+                    </div>
+                </div>
+                <div class="field span-4">
+                    <label for="inqTitle">제목 @if (Model.CanEdit) {<span class="req">*</span>}</label>
+                    @if (Model.CanEdit)
+                    {
+                        <input id="inqTitle" class="form-control" name="title" value="@it.Title" maxlength="200" placeholder="문의 제목을 입력하세요" />
+                    }
+                    else
+                    {
+                        <div class="static-val" style="font-weight:600">@it.Title</div>
+                    }
+                </div>
+                <div class="field span-4">
+                    <span class="label">내용</span>
+                    <div class="rte" data-editor data-readonly="@(Model.CanEdit ? "false" : "true")"
+                         data-placeholder="문의 내용을 입력하세요."><template class="rte-src">@Html.Raw(it.Content)</template></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    @if (!Model.IsNew)
+    {
+        <partial name="_Comments" model="Model.Comments" />
+    }
+</div>

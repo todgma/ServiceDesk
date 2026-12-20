@@ -1,0 +1,42 @@
+@{ ViewData["Title"] = "일정관리"; }
+
+<div class="page-head">
+    <div>
+        <div class="crumb">관리자 <i class="bi bi-chevron-right"></i> 일정관리</div>
+        <h1>일정관리</h1>
+        <p>확인요청 일정이 달력에 표시될 예정입니다.</p>
+    </div>
+</div>
+
+<div class="cal-layout" id="calendar">
+    <aside class="card">
+        <div class="card-body">
+            <button type="button" class="btn btn-primary" style="width:100%;height:42px;margin-bottom:18px" disabled title="준비 중">
+                <i class="bi bi-plus-lg"></i> 일정 만들기
+            </button>
+            <div class="mini-cal" data-mini></div>
+            <hr style="border:0;border-top:1px solid var(--line-2);margin:18px 0" />
+            <div class="field"><span class="label">표시 항목</span></div>
+            <ul class="cal-legend">
+                <li><span class="sw" style="--sc:var(--st-10)"></span> 확인요청 (예정)</li>
+                <li><span class="sw" style="--sc:var(--brand)"></span> 오늘</li>
+            </ul>
+        </div>
+    </aside>
+    <section class="card">
+        <div class="cal-toolbar">
+            <button type="button" class="btn" data-today>오늘</button>
+            <button type="button" class="btn btn-ghost btn-icon" data-prev aria-label="이전 달"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="btn btn-ghost btn-icon" data-next aria-label="다음 달"><i class="bi bi-chevron-right"></i></button>
+            <h2 data-title></h2>
+            <div class="right">
+                <div class="seg"><button type="button" class="active">월</button></div>
+            </div>
+        </div>
+        <div class="cal-grid" data-grid></div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/calendar.js" asp-append-version="true"></script>
+}

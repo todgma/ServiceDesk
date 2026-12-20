@@ -1,0 +1,45 @@
+@model (string? Keyword, PagedList<InquiryListRow> Rows)
+@{ ViewData["Title"] = "일반문의"; }
+
+<div class="page-head">
+    <div>
+        <h1>일반문의</h1>
+        <p>서비스 이용 관련 일반 문의를 등록합니다. 비밀글은 작성자와 관리사만 조회할 수 있습니다.</p>
+    </div>
+    <button type="button" class="btn btn-primary" data-new><i class="bi bi-pencil-square"></i> 문의하기</button>
+</div>
+
+<div id="inquiryPage" data-tabs data-open="@ViewData["OpenNo"]">
+    <div class="tabs" role="tablist">
+        <button type="button" class="tab active" data-tab="list"><i class="bi bi-list-ul"></i> 문의목록 <span class="count" data-total>@Model.Rows.Total</span></button>
+        <button type="button" class="tab" data-tab="detail"><i class="bi bi-file-earmark-text"></i> 상세</button>
+    </div>
+
+    <div data-pane="list">
+        <section class="card">
+            <form class="searchbar" data-search>
+                <div class="field grow">
+                    <label>검색어</label>
+                    <input type="search" class="form-control" name="keyword" value="@Model.Keyword" placeholder="제목, 회사 또는 등록자" />
+                </div>
+                <div class="actions">
+                    <button type="submit" class="btn btn-dark"><i class="bi bi-search"></i> 조회</button>
+                </div>
+            </form>
+            <div data-list>
+                <partial name="_List" model="Model" />
+            </div>
+        </section>
+    </div>
+
+    <div data-pane="detail" hidden>
+        <div data-detail>
+            <div class="card"><div class="empty"><i class="bi bi-chat-square-text"></i><strong>선택된 문의가 없습니다</strong>문의목록에서 항목을 선택하거나 [문의하기]를 눌러 등록하세요.</div></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/editor.js" asp-append-version="true"></script>
+    <script src="~/js/inquiry.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,53 @@
+@{ ViewData["Title"] = "통계"; }
+
+<div class="page-head">
+    <div>
+        <div class="crumb">관리자 <i class="bi bi-chevron-right"></i> 통계</div>
+        <h1>통계</h1>
+        <p>기간별 확인요청 현황을 진행상태와 회사 기준으로 확인합니다.</p>
+    </div>
+</div>
+
+<div id="stats">
+    <form class="card searchbar" style="border-radius:var(--radius);margin-bottom:18px;border-bottom:1px solid var(--line)" data-filter>
+        <div class="field">
+            <label>요청일</label>
+            <div class="range">
+                <input type="date" class="form-control" name="from" />
+                <span>~</span>
+                <input type="date" class="form-control" name="to" />
+            </div>
+        </div>
+        <div class="field">
+            <span class="label">빠른 선택</span>
+            <div class="quick-range">
+                <button type="button" class="btn btn-sm" data-months="1">1개월</button>
+                <button type="button" class="btn btn-sm" data-months="3">3개월</button>
+                <button type="button" class="btn btn-sm" data-months="6">6개월</button>
+                <button type="button" class="btn btn-sm" data-months="12">1년</button>
+            </div>
+        </div>
+        <div class="actions"><button type="submit" class="btn btn-dark"><i class="bi bi-search"></i> 조회</button></div>
+    </form>
+
+    <div class="stats-grid">
+        <section class="card">
+            <div class="card-head"><h2><i class="bi bi-pie-chart"></i> 진행상태별 요청</h2><span class="sub" data-period></span></div>
+            <div class="donut-wrap" data-chart="status"></div>
+        </section>
+        <section class="card">
+            <div class="card-head"><h2><i class="bi bi-buildings"></i> 회사별 요청</h2><span class="sub">상위 7개 + 기타</span></div>
+            <div class="donut-wrap" data-chart="company"></div>
+        </section>
+    </div>
+
+    <section class="card">
+        <div class="card-head"><h2><i class="bi bi-table"></i> 상세 데이터</h2><span class="sub">회사 × 진행상태 건수</span></div>
+        <div class="table-wrap" data-table></div>
+    </section>
+</div>
+<div class="chart-tip" id="chartTip"></div>
+
+@section Scripts {
+    <script src="~/js/stats.js" asp-append-version="true"></script>
+}

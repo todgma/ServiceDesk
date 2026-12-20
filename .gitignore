@@ -1,0 +1,19 @@
+# Build / IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# 민감 설정 (DB 연결 문자열, 최초 관리자 비밀번호 등) - 예시: appsettings.Local.example.json
+appsettings.Local.json
+appsettings.*.local.json
+*.local.json
+!appsettings.Local.example.json
+ServiceDesk/Properties/PublishProfiles/*.pubxml
+
+# 업로드 파일 (운영 데이터)
+ServiceDesk/wwwroot/uploads/
+
+# 로컬 개발 도구 설정
+.claude/

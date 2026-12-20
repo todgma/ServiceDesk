@@ -1,0 +1,47 @@
+@{
+    ViewData["Title"] = "사용자관리";
+    // 고객사 관리자 : 본인 회사 사용자만 관리 (회사 목록 없이 사용자 그리드만 표시)
+    var scoped = !User.IsAdmin();
+}
+
+<div class="page-head">
+    <div>
+        @if (!scoped) { <div class="crumb">관리자 <i class="bi bi-chevron-right"></i> 사용자관리</div> }
+        <h1>사용자관리</h1>
+        <p>@(scoped ? $"{User.CompanyName()} 소속 사용자를 등록·수정합니다." : "회사를 등록·저장한 뒤 해당 회사의 사용자를 등록합니다.")</p>
+    </div>
+</div>
+
+<div class="@(scoped ? "" : "split")" id="usersPage"
+     data-scoped="@(scoped ? "1" : "0")" data-company-id="@User.CompanyId()" data-company-nm="@User.CompanyName()">
+    @if (!scoped)
+    {
+    <section class="card grid-card" id="companyCard">
+        <div class="card-head">
+            <h2><i class="bi bi-buildings"></i> 회사 <span class="sub" data-count></span></h2>
+            <div class="btn-group">
+                <button type="button" class="btn btn-sm btn-primary" data-add><i class="bi bi-plus-lg"></i> 추가</button>
+                <button type="button" class="btn btn-sm btn-danger" data-remove><i class="bi bi-trash3"></i> 삭제</button>
+            </div>
+        </div>
+        <div class="table-wrap"><table class="table hover egrid"></table></div>
+        <div class="grid-hint"><i class="bi bi-info-circle"></i> 행을 선택하면 오른쪽에 소속 사용자가 표시됩니다.</div>
+    </section>
+    }
+
+    <section class="card grid-card" id="userCard">
+        <div class="card-head">
+            <h2><i class="bi bi-person-badge"></i> 사용자 <span class="sub" data-title></span></h2>
+            <div class="btn-group">
+                <button type="button" class="btn btn-sm btn-primary" data-add><i class="bi bi-plus-lg"></i> 추가</button>
+                <button type="button" class="btn btn-sm btn-danger" data-remove><i class="bi bi-trash3"></i> 삭제</button>
+            </div>
+        </div>
+        <div class="table-wrap"><table class="table hover egrid"></table></div>
+        <div class="grid-hint"><i class="bi bi-shield-lock"></i> 비밀번호는 단방향 암호화되어 저장됩니다. 수정 시 비밀번호를 비워 두면 기존 비밀번호가 유지됩니다.</div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/admin-users.js" asp-append-version="true"></script>
+}
